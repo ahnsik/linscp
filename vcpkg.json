@@ -1,0 +1,9 @@
+{
+  "name": "linscp",
+  "version-string": "0.1.0",
+  "description": "SFTP/SCP client with local and SSH terminals (Qt 6 Widgets + libssh2 + libvterm)",
+  "dependencies": [
+    { "name": "libssh2", "features": [] },
+    "openssl"
+  ]
+}

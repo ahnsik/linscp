@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=LinSCP
+GenericName=SFTP/SCP Client
+GenericName[ko]=SFTP/SCP 클라이언트
+Comment=Transfer files over SFTP/SCP with local and SSH terminals
+Comment[ko]=SFTP/SCP 파일 전송과 로컬·SSH 터미널
+Exec=linscp %u
+Icon=linscp
+Terminal=false
+Categories=Network;FileTransfer;Utility;Qt;
+MimeType=x-scheme-handler/sftp;x-scheme-handler/scp;
+Keywords=sftp;scp;ssh;ftp;transfer;terminal;
+StartupWMClass=linscp
