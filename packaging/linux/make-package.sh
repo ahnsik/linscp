@@ -54,8 +54,8 @@ if [ "$DO_DEB" = 1 ]; then
     need dpkg-shlibdeps "sudo apt install dpkg-dev"
 fi
 
-VERSION="$(sed -n 's/^[[:space:]]*VERSION[[:space:]]\+\([0-9.]\+\).*/\1/p' "$ROOT/CMakeLists.txt" | head -n1)"
-[ -n "$VERSION" ] || die "cannot read VERSION from CMakeLists.txt"
+APP_VERSION="$(sed -n 's/^[[:space:]]*VERSION[[:space:]]\+\([0-9.]\+\).*/\1/p' "$ROOT/CMakeLists.txt" | head -n1)"
+[ -n "$APP_VERSION" ] || die "cannot read VERSION from CMakeLists.txt"
 ARCH="$(uname -m)"
 # shellcheck disable=SC1091
 . /etc/os-release
@@ -63,7 +63,7 @@ OS_TAG="${ID:-linux}${VERSION_ID:-}"
 OS_NAME="${PRETTY_NAME:-$OS_TAG}"
 GLIBC="$(ldd --version | head -n1 | grep -oE '[0-9]+\.[0-9]+$')"
 
-say "LinSCP $VERSION  ($OS_NAME, $ARCH, glibc $GLIBC)"
+say "LinSCP $APP_VERSION  ($OS_NAME, $ARCH, glibc $GLIBC)"
 mkdir -p "$DIST"
 
 # ------------------------------------------------------------------ build
@@ -96,7 +96,7 @@ fi
 if [ "$DO_PORTABLE" = 1 ]; then
     SUFFIX=""
     [ "$BUNDLE_LIBS" = 1 ] || SUFFIX="-systemqt"
-    NAME="linscp-$VERSION-$OS_TAG-$ARCH$SUFFIX"
+    NAME="linscp-$APP_VERSION-$OS_TAG-$ARCH$SUFFIX"
     STAGE="$DIST/$NAME"
     say "stage portable bundle: $STAGE"
     rm -rf "$STAGE"
@@ -175,7 +175,7 @@ if [ "$DO_PORTABLE" = 1 ]; then
     fi
 
     cat > "$STAGE/BUILDINFO" <<EOF
-LINSCP_VERSION="$VERSION"
+LINSCP_VERSION="$APP_VERSION"
 LINSCP_ARCH="$ARCH"
 LINSCP_BUILD_OS="$OS_NAME"
 LINSCP_GLIBC="$GLIBC"
@@ -191,7 +191,7 @@ EOF
     if [ -e "$STAGE/plugins/platforms/libqoffscreen.so" ] || [ "$BUNDLE_LIBS" = 0 ]; then
         out="$(QT_QPA_PLATFORM=offscreen timeout 20 "$STAGE/linscp.sh" --version 2>&1 || true)"
         case "$out" in
-            *"$VERSION"*) say "smoke test OK: $out" ;;
+            *"$APP_VERSION"*) say "smoke test OK: $out" ;;
             *) die "smoke test failed: $out" ;;
         esac
     fi
