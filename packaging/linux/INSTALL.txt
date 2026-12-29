@@ -1,0 +1,27 @@
+LinSCP 설치 안내 (Ubuntu / Xubuntu / Kubuntu / Linux Mint)
+==========================================================
+
+1) 이 폴더에서 터미널을 엽니다
+   (파일 관리자에서 폴더 빈 곳 오른쪽 클릭 → "여기서 터미널 열기")
+
+2) 설치 (내 계정에만 설치, 관리자 권한 필요 없음)
+
+       ./install.sh
+
+   모든 사용자용으로 설치하려면:   ./install.sh --system
+   바탕 화면 아이콘도 만들려면:    ./install.sh --desktop-icon
+
+3) 실행
+   - 프로그램 메뉴 → 인터넷(Network) → LinSCP
+   - 또는 새 터미널에서:  linscp
+   - 서버에 바로 접속:    linscp 사용자@서버주소
+
+문제 해결
+   - "linscp: command not found" → 새 터미널을 열거나  source ~/.bashrc
+   - 실행이 안 되면 →  ~/.local/share/linscp/linscp.sh --check-deps
+     빠진 라이브러리가 있으면 →  ./install.sh --deps
+
+제거
+   ~/.local/share/linscp/uninstall.sh          (내 계정 설치)
+   /opt/linscp/uninstall.sh                    (모든 사용자 설치)
+   설정과 저장된 사이트까지 지우려면 --purge 를 붙입니다.

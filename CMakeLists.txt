@@ -91,6 +91,36 @@ install(TARGETS linscp
 if(UNIX AND NOT APPLE)
     install(FILES packaging/linscp.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
     install(FILES resources/icons/app.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps RENAME linscp.svg)
+    install(FILES README.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
+endif()
+
+# ---------------------------------------------------------------------------
+# Packaging (Linux): `cpack -G DEB` in the build directory -> linscp_<ver>_<arch>.deb
+# Normally run through packaging/linux/make-package.sh.
+if(UNIX AND NOT APPLE)
+    set(LINSCP_MAINTAINER "LinSCP Maintainers <linscp@example.invalid>" CACHE STRING
+        "Maintainer field of the .deb package (Name <email>)")
+    set(CPACK_PACKAGE_NAME "linscp")
+    set(CPACK_PACKAGE_VENDOR "LinSCP")
+    set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "SFTP/SCP file transfer client with local and SSH terminals")
+    set(CPACK_PACKAGE_DESCRIPTION
+        "LinSCP is a two-pane SFTP/SCP client (local files on the left, remote on the right)\n"
+        "with an embedded local terminal and SSH terminal, transfer queue, drag and drop,\n"
+        "permissions editor and built-in text editor. Built with Qt 6, libssh2 and libvterm.")
+    set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
+    set(CPACK_STRIP_FILES ON)
+    set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+    set(CPACK_DEBIAN_PACKAGE_MAINTAINER "${LINSCP_MAINTAINER}")
+    set(CPACK_DEBIAN_PACKAGE_SECTION "net")
+    set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
+    set(CPACK_DEBIAN_PACKAGE_HOMEPAGE "https://example.invalid/linscp")
+    # Library dependencies (Qt, libssh2, libvterm, OpenSSL ...) are computed by dpkg-shlibdeps.
+    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
+    # Loaded at run time as plugins, so dpkg-shlibdeps cannot see them:
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS "qt6-qpa-plugins")
+    set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "openssh-client")
+    include(CPack)
 endif()
 
 # ---------------------------------------------------------------------------

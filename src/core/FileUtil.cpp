@@ -2,6 +2,9 @@
 
 #include <QHash>
 #include <QLocale>
+#include <QPainter>
+#include <QPixmap>
+#include <QSvgRenderer>
 
 namespace FileUtil {
 
@@ -135,8 +138,23 @@ QIcon icon(const QString &name)
 {
     static QHash<QString, QIcon> cache;
     auto it = cache.find(name);
-    if (it == cache.end())
-        it = cache.insert(name, QIcon(QStringLiteral(":/icons/%1.svg").arg(name)));
+    if (it == cache.end()) {
+        // Rendered with QSvgRenderer (Qt6::Svg is linked) rather than the SVG icon-engine
+        // plugin, which is a separate optional package on many Linux distributions.
+        QIcon ic;
+        QSvgRenderer svg(QStringLiteral(":/icons/%1.svg").arg(name));
+        if (svg.isValid()) {
+            for (int px : {16, 20, 24, 32, 40, 48, 64, 96, 128, 144}) {
+                QPixmap pm(px, px);
+                pm.fill(Qt::transparent);
+                QPainter p(&pm);
+                svg.render(&p);
+                p.end();
+                ic.addPixmap(pm);
+            }
+        }
+        it = cache.insert(name, ic);
+    }
     return *it;
 }
 

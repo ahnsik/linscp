@@ -97,6 +97,154 @@ linscp --scp -i ~/.ssh/id_rsa user@host SCP 모드, 키 파일 지정
 `Ctrl+F` 찾기, `F6` 패널 전환, `Ctrl+Shift+L`/`Ctrl+Shift+T` 로컬/SSH 터미널, ``Ctrl+` `` 터미널 영역 토글,
 `Ctrl+Shift+C`/`V` 터미널 복사/붙여넣기 (macOS 는 ⌘C/⌘V). 전체 목록은 **도움말 → 단축키 목록 (F1)**.
 
+## Linux 패키지 만들기와 배포 (Ubuntu 계열)
+
+빌드한 PC(예: Xubuntu)에서 패키지를 만들고, 다른 Ubuntu PC 에서는 **빌드 도구 없이** 설치합니다.
+세 가지 형식을 한 번에 만듭니다.
+
+| 파일 | 크기 | 받는 쪽에서 하는 일 | 특징 |
+|---|---|---|---|
+| `linscp_0.1.0_amd64.deb` | 작음 (~1 MB) | `sudo apt install ./linscp_0.1.0_amd64.deb` | Ubuntu 정식 방식. 필요한 Qt/libssh2/libvterm 을 apt 가 자동 설치. **인터넷 필요** |
+| `linscp-0.1.0-ubuntu24.04-x86_64.run` | 큼 (~40 MB) | `bash linscp-…run` | 파일 하나로 설치. Qt 등 라이브러리 포함 → **인터넷·관리자 권한 없이** 설치 |
+| `linscp-0.1.0-ubuntu24.04-x86_64.tar.gz` | 큼 (~40 MB) | 압축 풀고 `./install.sh` | `.run` 과 같은 내용. 설치 없이 `./linscp.sh` 로 바로 실행도 가능 |
+
+어느 것을 줄지 모르겠다면: 인터넷이 되는 Ubuntu 에는 `.deb`, 그 외(오프라인, 관리자 권한 없음, Linux Mint 등)에는 `.run`.
+
+### 1) 패키지 만들기 (빌드한 PC 에서, 한 번)
+
+```bash
+sudo apt install dpkg-dev            # .deb 생성에 필요한 dpkg-shlibdeps
+cd linscp                            # 소스 폴더
+bash packaging/linux/make-package.sh # 빌드 + .deb + .tar.gz + .run 생성
+ls dist/
+#   linscp_0.1.0_amd64.deb
+#   linscp-0.1.0-ubuntu24.04-x86_64.run
+#   linscp-0.1.0-ubuntu24.04-x86_64.tar.gz
+#   SHA256SUMS
+```
+
+옵션:
+
+| 옵션 | 의미 |
+|---|---|
+| `--deb` / `--portable` | 하나만 만들기 (`--portable` = .tar.gz + .run) |
+| `--system-qt` | Qt 등을 넣지 않은 작은 휴대용 패키지. 받는 쪽에서 `./install.sh --deps` 로 apt 설치 |
+| `--maintainer "이름 <메일>"` | .deb 의 Maintainer 항목 (배포 전 꼭 바꾸세요) |
+| `--no-build` | 이미 빌드된 `build/package` 재사용 |
+
+스크립트가 하는 일은 다음과 같습니다.
+1. Release 로 빌드합니다.
+2. `cpack -G DEB` 로 .deb 를 만듭니다. 의존성은 `dpkg-shlibdeps` 가 자동으로 계산합니다.
+3. 휴대용 패키지를 만듭니다. 실행 파일이 쓰는 Qt/libssh2/libvterm/ICU 라이브러리와 Qt 플러그인을 `lib/`, `plugins/` 에 복사합니다.
+   - 화면(xcb/wayland), 한글 입력(ibus/fcitx), 이미지 형식 플러그인이 들어갑니다.
+   - glibc, X11, OpenGL, fontconfig, OpenSSL 처럼 모든 Ubuntu 데스크톱에 있는 기본 라이브러리는 넣지 않습니다. OpenSSL 은 보안 업데이트를 받도록 시스템 것을 씁니다.
+4. 만든 패키지로 `--version` 을 실행해 보는 자체 점검을 합니다.
+
+휴대용 패키지 안의 구성:
+
+```text
+linscp-0.1.0-ubuntu24.04-x86_64/
+├── install.sh      설치 스크립트
+├── uninstall.sh    제거 스크립트 (설치 폴더에 복사됨)
+├── linscp.sh       실행 스크립트 (lib/, plugins/ 를 찾아 bin/linscp 실행)
+├── INSTALL.txt     초보자용 안내
+├── BUILDINFO       버전, 아키텍처, 빌드한 OS/glibc
+├── bin/linscp      프로그램 (+ qt.conf)
+├── lib/            포함된 라이브러리
+├── plugins/        Qt 플러그인
+└── share/          아이콘, README
+```
+
+### 2) 호환성: 어느 Ubuntu 에서 만들어야 하나
+
+Linux 프로그램은 **빌드한 시스템과 같거나 더 새로운 버전**에서만 실행됩니다. 기준은 glibc 버전입니다.
+그래서 **지원할 가장 오래된 Ubuntu 에서 패키지를 만드세요.**
+
+| 패키지를 만든 곳 | glibc | 휴대용(.run/.tar.gz) 실행 가능 | .deb |
+|---|---|---|---|
+| Ubuntu / Xubuntu 22.04 | 2.35 | 22.04, 24.04, 그 이후 | 22.04 용 (다른 버전은 각 버전에서 따로 만드는 것이 확실) |
+| Ubuntu / Xubuntu 24.04 | 2.39 | 24.04 이후 | 24.04 이후 용 |
+
+- `install.sh` 는 대상 PC 의 glibc 가 더 오래되면 경고합니다.
+- 여러 버전에 확실히 배포하려면 버전별 PC 나 VM 에서 각각 `make-package.sh` 를 돌리세요. 파일 이름에 `ubuntu22.04` 처럼 버전이 붙습니다.
+- Linux Mint 21.x 는 Ubuntu 22.04, Mint 22.x 는 Ubuntu 24.04 와 같습니다.
+- 64비트 Intel/AMD(x86_64) 용입니다. ARM PC 용은 ARM PC 에서 만드세요.
+
+### 3) 설치하기 (받는 사람용, 초보자 안내)
+
+**방법 A — .deb (인터넷 되는 Ubuntu, 가장 간단)**
+
+1. 파일 관리자에서 `linscp_0.1.0_amd64.deb` 가 있는 폴더를 엽니다 → 빈 곳 오른쪽 클릭 → **"여기서 터미널 열기"**
+2. 다음을 입력하고 비밀번호를 넣습니다.
+   ```bash
+   sudo apt install ./linscp_0.1.0_amd64.deb
+   ```
+   앞의 `./` 를 꼭 붙이세요. 빠뜨리면 apt 가 인터넷 저장소에서 같은 이름을 찾습니다.
+3. 프로그램 메뉴 → 인터넷 → **LinSCP**, 또는 터미널에서 `linscp`
+
+제거: `sudo apt remove linscp`
+
+**방법 B — .run (파일 하나, 관리자 권한 없이)**
+
+```bash
+bash linscp-0.1.0-ubuntu24.04-x86_64.run                 # 내 계정에만 설치
+bash linscp-0.1.0-ubuntu24.04-x86_64.run --desktop-icon  # + 바탕 화면 아이콘
+bash linscp-0.1.0-ubuntu24.04-x86_64.run --system        # 모든 사용자용 (sudo 비밀번호)
+```
+
+**방법 C — .tar.gz**
+
+```bash
+tar xzf linscp-0.1.0-ubuntu24.04-x86_64.tar.gz
+cd linscp-0.1.0-ubuntu24.04-x86_64
+./install.sh                 # 설치  (설치 없이 써 보기만: ./linscp.sh)
+```
+
+`install.sh` / `.run` 옵션: `--system` 모든 사용자용, `--deps` 빠진 라이브러리를 apt 로 설치, `--desktop-icon` 바탕 화면 아이콘,
+`-y` 질문 없이 진행, `--help` 도움말.
+
+### 4) 설치되는 위치와 PATH 등록 방식
+
+| | 내 계정 설치 (기본) | 모든 사용자 설치 (`--system`) |
+|---|---|---|
+| 프로그램 폴더 | `~/.local/share/linscp/` | `/opt/linscp/` |
+| `linscp` 명령 | `~/.local/bin/linscp` | `/usr/local/bin/linscp` |
+| 프로그램 메뉴 | `~/.local/share/applications/linscp.desktop` | `/usr/local/share/applications/linscp.desktop` |
+| 아이콘 | `~/.local/share/icons/hicolor/scalable/apps/linscp.svg` | `/usr/local/share/icons/hicolor/scalable/apps/linscp.svg` |
+| 제거 | `~/.local/share/linscp/uninstall.sh` | `/opt/linscp/uninstall.sh` |
+
+터미널에서 `linscp` 만 입력해 실행되는 원리는 다음과 같습니다.
+- `install.sh` 가 PATH 에 포함된 폴더(`~/.local/bin` 또는 `/usr/local/bin`)에 작은 실행 파일 `linscp` 를 만듭니다. 이 파일은 설치 폴더의 `linscp.sh` 를 실행합니다.
+- `linscp.sh` 는 함께 들어 있는 `lib/`, `plugins/` 를 `LD_LIBRARY_PATH` 와 `QT_PLUGIN_PATH` 에 넣고 `bin/linscp` 를 실행합니다.
+- Ubuntu 는 `~/.local/bin` 폴더가 **로그인할 때 이미 있었던 경우에만** PATH 에 넣습니다. 그래서 이 폴더가 PATH 에 없으면 `install.sh` 가 `~/.bashrc` 끝에 다음 줄을 추가합니다. 제거할 때 함께 지워집니다.
+  ```bash
+  export PATH="$HOME/.local/bin:$PATH" # added by LinSCP installer
+  ```
+- 그 경우 **새 터미널을 열거나** `source ~/.bashrc` 를 한 번 실행해야 `linscp` 명령이 잡힙니다. 프로그램 메뉴는 바로 동작합니다.
+
+같은 방식으로 다시 설치하면 이전 버전을 교체합니다(업데이트). 설정과 저장된 사이트(`~/.config/LinSCP`)는 그대로 둡니다.
+제거할 때 `--purge` 를 붙이면 설정까지 지웁니다.
+
+### 5) 문제 해결
+
+| 증상 | 해결 |
+|---|---|
+| `linscp: command not found` | 새 터미널을 열거나 `source ~/.bashrc`. 아니면 `~/.local/share/linscp/linscp.sh` 로 직접 실행 |
+| `bash: ./install.sh: Permission denied` | 내려받는 과정에서 실행 권한이 빠진 경우: `bash install.sh` 로 실행하거나 `chmod +x install.sh linscp.sh uninstall.sh` |
+| 실행해도 창이 안 뜸 / 라이브러리 오류 | `~/.local/share/linscp/linscp.sh --check-deps` 로 빠진 라이브러리 확인 → 압축 푼 폴더에서 `./install.sh --deps` |
+| `could not load the Qt platform plugin "xcb"` (.deb 설치) | `sudo apt install qt6-qpa-plugins libxcb-cursor0` |
+| 터미널/입력창에서 한글이 안 써짐 | fcitx5 사용 시 `sudo apt install fcitx5-frontend-qt6`, ibus 사용 시 `sudo apt install ibus` 후 로그아웃·로그인 |
+| `glibc … 오래되어` 경고 | 대상 PC 의 Ubuntu 가 빌드 PC 보다 오래됨 → 오래된 Ubuntu 에서 패키지를 다시 만들기 |
+| `.deb` 설치 시 의존성 오류 | 다른 Ubuntu 버전에서 만든 .deb 입니다. 그 버전에서 만든 .deb 를 쓰거나 `.run` 사용 |
+
+### 6) 직접 `make install` 하는 방법 (개발자용)
+
+```bash
+cmake --preset linux-release && cmake --build --preset linux-release
+sudo cmake --install build/linux-release            # /usr/local/bin/linscp + 메뉴 + 아이콘
+# 제거: sudo xargs rm < build/linux-release/install_manifest.txt
+```
+
 ## 통합 테스트
 
 SSH/SFTP/전송 계층을 실제 서버에 대고 검사합니다 (호스트 키는 이번 실행에만 수락, known_hosts 는 건드리지 않음).
@@ -118,6 +266,7 @@ src/fs         FileSource 추상화, LocalFileSource, RemoteFileSource, FileList
 src/transfer   TransferWorker(전송 전용 연결·스레드), TransferQueue
 src/term       VTermWidget(libvterm 렌더링), LocalPty(unix/win), SshShellBackend, TerminalPanel
 src/ui         MainWindow, SessionWidget, FilePane, LoginDialog, PropertiesDialog, TextEditorDialog, ...
+packaging      linscp.desktop, linux/ (make-package.sh, install.sh, uninstall.sh, linscp.sh, INSTALL.txt)
 tools          gen_icons.py (resources/icons/*.svg + linscp.qrc 생성)
 ```
 
