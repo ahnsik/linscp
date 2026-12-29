@@ -56,8 +56,54 @@ brew install cmake ninja qt libssh2 libvterm
 cmake --preset macos-release
 cmake --build --preset macos-release
 open build/macos-release/LinSCP.app
-# 배포용: macdeployqt build/macos-release/LinSCP.app -dmg
+# 배포용: 이미 빌드한 앱으로 설치 프로그램과 DMG 생성
+bash make_mac_package.sh
 ```
+
+### macOS 설치 프로그램 만들기와 배포
+
+프로젝트 루트의 `make_mac_package.sh`는 기존 `build/macos-release/LinSCP.app`을
+**복사해서** 패키징합니다. 원본 빌드에는 손대지 않으며, Qt 플러그인과 libssh2,
+OpenSSL 등 앱이 사용하는 비시스템 동적 라이브러리를 `macdeployqt`로 포함합니다.
+받는 Mac에는 Homebrew나 빌드 도구를 설치할 필요가 없습니다.
+
+```bash
+bash make_mac_package.sh
+# 선택: 기존 CMake 빌드를 다시 빌드한 뒤 패키징
+bash make_mac_package.sh --build
+# 다른 빌드/Qt 설치를 사용하는 경우
+bash make_mac_package.sh --app /path/to/LinSCP.app \
+    --macdeployqt /path/to/Qt/bin/macdeployqt --output-dir dist
+```
+
+`--build-dir`로 빌드 폴더를 지정할 수 있으며, `--help`에서 전체 옵션을 확인할 수 있습니다.
+가능하면 빌드 캐시에 기록된 Qt의 배포 도구를 자동 선택합니다.
+
+`dist/`에 버전과 CPU 아키텍처가 붙은 다음 파일이 생성됩니다.
+
+| 파일 | 받는 Mac에서 설치하는 방법 |
+|---|---|
+| `LinSCP-0.1.0-macos-arm64.pkg` | 더블클릭 → 설치 안내 진행 → `/Applications/LinSCP.app` 설치 (관리자 승인) |
+| `LinSCP-0.1.0-macos-arm64.dmg` | 열고 `LinSCP.app`을 Applications로 드래그하거나, 안의 `.pkg` 실행 |
+| `LinSCP-0.1.0-macos-arm64-SHA256SUMS.txt` | `shasum -a 256 -c …SHA256SUMS.txt`로 배포 파일 무결성 확인 |
+
+위 이름은 Apple Silicon 단일 아키텍처 빌드 예시입니다. Intel 빌드는 `x86_64`,
+양쪽 아키텍처가 모두 포함된 빌드는 실제 아키텍처 목록으로 이름을 만듭니다.
+스크립트가 universal 앱으로 변환하지는 않습니다. **대상 CPU를 지원하는 Qt와
+모든 라이브러리**로 먼저 빌드해야 합니다. 지원되는 macOS 버전도 CMake의 `11.0`
+설정만으로 정해지지 않고 포함된 Qt 등 모든 바이너리의 최소 요구 버전에 따라 달라집니다.
+지원할 가장 오래된 macOS와 호환되는 의존성으로 빌드하세요.
+
+스크립트는 외부 라이브러리 경로/누락 및 아키텍처를 검사하고, 앱을 ad-hoc 서명한 뒤
+`--version` 실행과 DMG 검증을 수행합니다. SCP 서버 연결 테스트를 대신하지는 않습니다.
+기존 앱을 종료한 뒤 설치하고 Applications에서 실행하세요. 제거하려면
+`/Applications/LinSCP.app`을 삭제하면 됩니다. 사용자 설정은 보존됩니다.
+
+**공개 배포 주의:** 기본 패키지는 Developer ID 서명·Apple 공증을 하지 않으므로,
+다른 Mac에서 Gatekeeper가 차단할 수 있습니다. 신뢰하는 본인 빌드에 한해 macOS가
+허용하는 경우 시스템 설정 → 개인정보 보호 및 보안 → 확인 없이 열기를 사용하세요.
+Gatekeeper를 비활성화하지 마세요. 일반 사용자에게 경고 없이 배포하려면
+Developer ID Application/Installer 인증서 서명 및 Apple 공증이 별도로 필요합니다.
 
 ### Windows (MSVC + vcpkg, 권장)
 
